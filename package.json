@@ -1,0 +1,13 @@
+{
+  "name": "astropic-api-platform",
+  "version": "1.0.0",
+  "description": "Astropic API Platform — Independent AI API Platform & Developer Infrastructure",
+  "private": true,
+  "scripts": {
+    "server": "npm run dev --prefix server",
+    "client": "npm run dev --prefix client",
+    "start": "node server/dist/index.js",
+    "test": "npm test --prefix server",
+    "build": "npm run build --prefix client && npm run build --prefix server"
+  }
+}
