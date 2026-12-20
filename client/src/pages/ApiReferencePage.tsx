@@ -1,249 +1,133 @@
-import React, { useState } from 'react';
-import { Terminal, ShieldAlert, Layers, CheckCircle } from 'lucide-react';
+import React from 'react';
 import { CodeBlock } from '../components/CodeBlock';
 
-interface ApiReferencePageProps {
-  navigate: (route: string) => void;
-}
-
-export const ApiReferencePage: React.FC<ApiReferencePageProps> = ({ navigate }) => {
-  const [selectedEndpoint, setSelectedEndpoint] = useState<'chat' | 'models' | 'embeddings' | 'agents' | 'multimodal'>('chat');
-
-  const endpointDocs = {
-    chat: {
+export const ApiReferencePage: React.FC = () => {
+  const endpoints = [
+    {
       method: 'POST',
       path: '/v1/chat/completions',
-      desc: 'Creates a model response for the given chat conversation. Supports non-streaming, SSE streaming, structured outputs, and tool calling.',
-      headers: [
-        { name: 'Authorization', required: true, desc: "Bearer sk-astropic-<key>" },
-        { name: 'Content-Type', required: true, desc: 'application/json' },
-      ],
-      body: `{
-  "model": "astropic-frontier-1",
-  "messages": [
-    { "role": "system", "content": "You are Astropic Sovereign." },
-    { "role": "user", "content": "Analyze system latency." }
-  ],
-  "temperature": 0.2,
-  "max_tokens": 2048,
-  "stream": false,
-  "response_format": { "type": "text" }
-}`,
+      auth: 'Bearer API Key (chat:write)',
+      summary: 'Generate chat completions with optional SSE streaming, tool calling, or JSON object output.',
+      request: `curl -X POST http://localhost:4000/v1/chat/completions \\
+  -H "Authorization: Bearer $ASTROPIC_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "astropic-frontier-1",
+    "messages": [{"role": "user", "content": "Summarize gateway status."}],
+    "temperature": 0.2,
+    "stream": false
+  }'`,
       response: `{
-  "id": "chatcmpl_ast_8f293b14e912",
+  "id": "chatcmpl_ast_a1b2c3d4",
   "object": "chat.completion",
-  "created": 1773587480,
   "model": "astropic-frontier-1",
-  "choices": [
-    {
-      "index": 0,
-      "message": { "role": "assistant", "content": "..." },
-      "finish_reason": "stop"
-    }
-  ],
-  "usage": {
-    "prompt_tokens": 42,
-    "completion_tokens": 168,
-    "total_tokens": 210,
-    "estimated_cost_usd": 0.002646
-  }
-}`
+  "choices": [{ "index": 0, "message": { "role": "assistant", "content": "..." }, "finish_reason": "stop" }],
+  "usage": { "prompt_tokens": 12, "completion_tokens": 58, "total_tokens": 70, "estimated_cost_usd": 0.000906 }
+}`,
     },
-    models: {
+    {
       method: 'GET',
       path: '/v1/models',
-      desc: 'Lists the currently available models, versions, context window limits, modalities, and real-time pricing.',
-      headers: [
-        { name: 'Authorization', required: false, desc: 'Optional Bearer token' },
-      ],
-      body: '// No request body required',
+      auth: 'Public / Gateway',
+      summary: 'List all active models in the ASTROPIC Model Registry with context limits and pricing.',
+      request: `curl -s http://localhost:4000/v1/models`,
       response: `{
   "object": "list",
-  "data": [
-    {
-      "id": "astropic-frontier-1",
-      "object": "model",
-      "name": "Astropic Frontier Ultra",
-      "family": "Frontier",
-      "context_window": 2000000,
-      "pricing": {
-        "inputPerMillionTokensUsd": 3.0,
-        "outputPerMillionTokensUsd": 15.0
-      }
-    }
-  ]
-}`
+  "data": [{ "id": "astropic-frontier-1", "family": "Frontier", "context_window": 2000000, "status": "operational" }]
+}`,
     },
-    embeddings: {
+    {
       method: 'POST',
       path: '/v1/embeddings',
-      desc: 'Generates an embedding vector representing the input text for semantic search and retrieval pipelines.',
-      headers: [
-        { name: 'Authorization', required: true, desc: "Bearer sk-astropic-<key>" },
-        { name: 'Content-Type', required: true, desc: 'application/json' },
-      ],
-      body: `{
-  "model": "astropic-embed-dense-v2",
-  "input": "The sovereign architecture ensures zero-retention privacy."
-}`,
+      auth: 'Bearer API Key (embeddings:write)',
+      summary: 'Compute normalized 1,536-dimensional embedding vectors for text strings or string arrays.',
+      request: `curl -X POST http://localhost:4000/v1/embeddings \\
+  -H "Authorization: Bearer $ASTROPIC_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "model": "astropic-embed-dense-v2", "input": "Astropic Sovereign Gateway" }'`,
       response: `{
   "object": "list",
-  "data": [
-    {
-      "object": "embedding",
-      "index": 0,
-      "embedding": [0.0241, -0.0195, 0.0812, "... 1536 float elements ..."]
-    }
-  ],
   "model": "astropic-embed-dense-v2",
-  "usage": { "prompt_tokens": 12, "total_tokens": 12 }
-}`
+  "data": [{ "object": "embedding", "index": 0, "embedding": [0.124, -0.491, "..."] }],
+  "usage": { "prompt_tokens": 7, "total_tokens": 7, "estimated_cost_usd": 0 }
+}`,
     },
-    agents: {
+    {
       method: 'POST',
       path: '/v1/agents/tasks',
-      desc: 'Submits an autonomous multi-step agent workflow. Manages task state lifecycle from QUEUED through COMPLETED.',
-      headers: [
-        { name: 'Authorization', required: true, desc: "Bearer sk-astropic-<key>" },
-      ],
-      body: `{
-  "name": "Audit Database Indirection",
-  "goal": "Inspect query execution plans and generate B-tree index proposals",
-  "model": "astropic-frontier-reasoning-1",
-  "allowed_tools": ["code_execution", "web_retrieval"],
-  "require_approval": false
-}`,
+      auth: 'Bearer API Key (agents:write)',
+      summary: 'Create an autonomous multi-step agent workflow with optional human-in-the-loop approval.',
+      request: `curl -X POST http://localhost:4000/v1/agents/tasks \\
+  -H "Authorization: Bearer $ASTROPIC_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "name": "Index Audit", "goal": "Verify shard invariants", "require_approval": false }'`,
       response: `{
-  "task_id": "task_ast_01a9df8812c",
+  "task_id": "task_ast_4e99c102",
   "status": "PLANNING",
-  "steps": [
-    { "stepNumber": 1, "description": "Deconstruct goal", "status": "running" },
-    { "stepNumber": 2, "description": "Execute sandboxed tools", "status": "pending" },
-    { "stepNumber": 3, "description": "Verify invariants", "status": "pending" }
-  ]
-}`
+  "steps": [{ "stepNumber": 1, "status": "running" }]
+}`,
     },
-    multimodal: {
+    {
       method: 'POST',
       path: '/v1/multimodal/process',
-      desc: 'Unified endpoint for analyzing high-resolution images, audio waveforms, video frames, PDFs, and structured data.',
-      headers: [
-        { name: 'Authorization', required: true, desc: "Bearer sk-astropic-<key>" },
-      ],
-      body: `{
-  "model": "astropic-multimodal-studio",
-  "modality": "image",
-  "media_url": "https://example.com/circuit-topology.png",
-  "prompt": "Identify component nodes and calculate signal trace inductance."
-}`,
+      auth: 'Bearer API Key (multimodal:write)',
+      summary: 'Run multimodal inspection for image, audio, video, document, or structured data payloads.',
+      request: `curl -X POST http://localhost:4000/v1/multimodal/process \\
+  -H "Authorization: Bearer $ASTROPIC_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "model": "astropic-multimodal-studio", "modality": "document", "prompt": "Extract SLA terms" }'`,
       response: `{
-  "id": "mm_proc_84a12",
+  "id": "mm_proc_8a7c12fe",
   "object": "multimodal.analysis",
-  "modality": "image",
-  "analysis": {
-    "detected_objects": [
-      { "label": "Tensor Acceleration Node", "confidence": 0.985 }
-    ]
-  }
-}`
-    }
-  };
-
-  const current = endpointDocs[selectedEndpoint];
+  "modality": "document",
+  "analysis": { "pages_processed": 6, "table_extractions": 2 }
+}`,
+    },
+    {
+      method: 'GET',
+      path: '/v1/usage',
+      auth: 'Bearer API Key (usage:read)',
+      summary: 'Retrieve real-time token consumption, spend totals, and recent request logs for the key project.',
+      request: `curl -s http://localhost:4000/v1/usage -H "Authorization: Bearer $ASTROPIC_API_KEY"`,
+      response: `{
+  "project_id": "proj_astropic_default_01",
+  "metrics": { "total_requests": 3, "total_tokens": 1918, "avg_latency_ms": 368 }
+}`,
+    },
+  ];
 
   return (
-    <div className="section-py">
-      <div className="container">
-        {/* Header */}
-        <div style={{ maxWidth: '820px', marginBottom: '40px' }}>
-          <span className="dev-badge" style={{ marginBottom: '14px' }}>CANONICAL API SPECIFICATION</span>
-          <h1 style={{ marginBottom: '16px' }}>Endpoint Reference Contract</h1>
-          <p>
-            Detailed specifications for all public and authenticated endpoints on the Astropic Gateway.
-          </p>
-        </div>
+    <div className="container docs-prose" style={{ paddingTop: '44px', paddingBottom: '72px' }}>
+      <span className="dev-badge" style={{ marginBottom: '10px' }}>Verified OpenAPI Surface</span>
+      <h1 style={{ fontSize: '2.2rem', marginBottom: '10px' }}>API Reference</h1>
+      <p style={{ maxWidth: '700px', marginBottom: '36px' }}>
+        Every endpoint specification below is verified directly against <code>server/src/index.ts</code> and <code>server/src/routes/</code>. Never hardcode secret keys in client source code; always inject <code>ASTROPIC_API_KEY</code> via environment variables.
+      </p>
 
-        {/* Endpoint Selector Tabs */}
-        <div style={{
-          display: 'flex',
-          gap: '8px',
-          flexWrap: 'wrap',
-          marginBottom: '32px',
-          borderBottom: '1px solid var(--border-silk)',
-          paddingBottom: '16px',
-        }}>
-          {(['chat', 'models', 'embeddings', 'agents', 'multimodal'] as const).map((ep) => (
-            <button
-              key={ep}
-              onClick={() => setSelectedEndpoint(ep)}
-              style={{
-                background: selectedEndpoint === ep ? 'var(--text-primary)' : 'var(--bg-surface)',
-                color: selectedEndpoint === ep ? '#ffffff' : 'var(--text-secondary)',
-                border: '1px solid ' + (selectedEndpoint === ep ? 'var(--text-primary)' : 'var(--border-medium)'),
-                padding: '8px 16px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                fontFamily: 'var(--font-mono)',
-                cursor: 'pointer',
-                fontWeight: 500,
-              }}
-            >
-              {ep.toUpperCase()}
-            </button>
-          ))}
-        </div>
-
-        {/* Active Endpoint Details */}
-        <div className="card" style={{ padding: '36px', marginBottom: '48px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-            <span style={{
-              backgroundColor: 'var(--text-primary)',
-              color: '#ffffff',
-              fontFamily: 'var(--font-body)',
-              fontSize: '11px',
-              fontWeight: 600,
-              padding: '3px 8px',
-              borderRadius: '4px',
-              letterSpacing: '0.04em',
-            }}>
-              {current.method}
-            </span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.2rem', fontWeight: 600 }}>
-              {current.path}
-            </span>
-          </div>
-
-          <p style={{ marginBottom: '24px' }}>{current.desc}</p>
-
-          <h4 style={{ marginBottom: '12px', fontSize: '13px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-            Required Headers
-          </h4>
-          <div style={{ marginBottom: '28px', backgroundColor: 'var(--bg-subtle)', borderRadius: '6px', padding: '12px 16px' }}>
-            {current.headers.map(h => (
-              <div key={h.name} style={{ display: 'flex', gap: '12px', fontFamily: 'var(--font-mono)', fontSize: '12.5px', marginBottom: '4px' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{h.name}:</span>
-                <span style={{ color: 'var(--text-secondary)' }}>{h.desc}</span>
-                {h.required && <span style={{ color: 'var(--accent-crimson)', fontSize: '11px' }}>(Required)</span>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
+        {endpoints.map((ep) => (
+          <div key={ep.path} className="card" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span
+                  className={ep.method === 'GET' ? 'dev-badge badge-teal' : 'dev-badge'}
+                  style={{ fontWeight: 700 }}
+                >
+                  {ep.method}
+                </span>
+                <code style={{ fontSize: '15px', fontWeight: 600, color: 'var(--deep-ink)' }}>{ep.path}</code>
               </div>
-            ))}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
-            <div>
-              <h4 style={{ marginBottom: '10px', fontSize: '13px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Request Body
-              </h4>
-              <CodeBlock singleCode={current.body} language="json" />
+              <span className="dev-badge badge-neutral">{ep.auth}</span>
             </div>
 
-            <div>
-              <h4 style={{ marginBottom: '10px', fontSize: '13px', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Sample Success Response (200 OK)
-              </h4>
-              <CodeBlock singleCode={current.response} language="json" />
+            <p style={{ marginBottom: '16px', fontSize: '14px' }}>{ep.summary}</p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+              <CodeBlock code={ep.request} language="bash" filename="Request" />
+              <CodeBlock code={ep.response} language="json" filename="200 OK Response" />
             </div>
           </div>
-        </div>
+        ))}
       </div>
     </div>
   );

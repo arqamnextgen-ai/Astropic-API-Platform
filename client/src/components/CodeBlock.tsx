@@ -1,96 +1,76 @@
 import React, { useState } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check, Terminal } from 'lucide-react';
 
 interface CodeBlockProps {
-  title?: string;
-  tabs?: Array<{ label: string; language: string; code: string }>;
+  code?: string;
   singleCode?: string;
   language?: string;
+  filename?: string;
+  title?: string;
 }
 
 export const CodeBlock: React.FC<CodeBlockProps> = ({
-  title,
-  tabs,
+  code,
   singleCode,
   language = 'bash',
+  filename,
+  title,
 }) => {
-  const [activeTab, setActiveTab] = useState(0);
   const [copied, setCopied] = useState(false);
-
-  const currentCode = tabs ? tabs[activeTab]?.code || '' : singleCode || '';
-  const currentLang = tabs ? tabs[activeTab]?.language || language : language;
+  const resolvedCode = code ?? singleCode ?? '';
+  const resolvedFilename = filename ?? title;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(currentCode);
+    navigator.clipboard.writeText(resolvedCode);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   return (
     <div className="code-container">
       <div className="code-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div className="code-dots">
-            <span className="code-dot code-dot-red" />
-            <span className="code-dot code-dot-yellow" />
-            <span className="code-dot code-dot-green" />
-          </div>
-          {title && <span style={{ fontWeight: 500 }}>{title}</span>}
-          {tabs && (
-            <div style={{ display: 'flex', gap: '4px' }}>
-              {tabs.map((tab, idx) => (
-                <button
-                  key={tab.label}
-                  onClick={() => setActiveTab(idx)}
-                  style={{
-                    background: activeTab === idx ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
-                    border: 'none',
-                    color: activeTab === idx ? '#ffffff' : '#8b949e',
-                    padding: '3px 10px',
-                    borderRadius: '4px',
-                    fontSize: '11px',
-                    fontFamily: 'var(--font-mono)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Terminal size={13} style={{ color: '#12A594' }} />
+          <span style={{ color: '#F8FAFC', fontWeight: 500 }}>
+            {resolvedFilename || language}
+          </span>
+          {resolvedFilename && (
+            <span
+              style={{
+                fontSize: '10.5px',
+                padding: '1px 6px',
+                borderRadius: '4px',
+                backgroundColor: '#273449',
+                color: '#CBD5E1',
+              }}
+            >
+              {language}
+            </span>
           )}
         </div>
-
         <button
+          type="button"
           onClick={handleCopy}
           style={{
-            background: 'none',
-            border: 'none',
-            color: '#8b949e',
-            cursor: 'pointer',
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            fontSize: '11px',
+            gap: '5px',
+            background: copied ? 'rgba(18, 165, 148, 0.18)' : 'transparent',
+            border: '1px solid #273449',
+            borderRadius: '5px',
+            padding: '3px 9px',
+            color: copied ? '#12A594' : '#CBD5E1',
             fontFamily: 'var(--font-mono)',
+            fontSize: '11px',
+            cursor: 'pointer',
           }}
-          title="Copy code"
         >
-          {copied ? (
-            <>
-              <Check size={13} style={{ color: '#27c93f' }} />
-              <span style={{ color: '#27c93f' }}>Copied</span>
-            </>
-          ) : (
-            <>
-              <Copy size={13} />
-              <span>Copy</span>
-            </>
-          )}
+          {copied ? <Check size={12} /> : <Copy size={12} />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-
       <pre className="code-content">
-        <code>{currentCode}</code>
+        <code>{resolvedCode}</code>
       </pre>
     </div>
   );

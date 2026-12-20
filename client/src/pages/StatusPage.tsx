@@ -1,101 +1,109 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, ShieldCheck, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import { RefreshCw, CheckCircle2 } from 'lucide-react';
 
 export const StatusPage: React.FC = () => {
-  const [statusData, setStatusData] = useState<any>(null);
+  const [status, setStatus] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadStatus = () => {
+    setLoading(true);
     fetch('/api/status')
-      .then(res => res.json())
-      .then(data => {
-        setStatusData(data);
+      .then(r => r.json())
+      .then(d => {
+        setStatus(d);
         setLoading(false);
       })
-      .catch(() => {
-        // Fallback live state
-        setStatusData({
-          system_status: 'all_systems_operational',
-          timestamp: new Date().toISOString(),
-          global_uptime_30d: '99.994%',
-          subsystems: [
-            { name: 'Core Sovereign API Gateway', status: 'operational', latency_ms: 18, uptime: '99.998%' },
-            { name: 'Cryptographic Key Vault & Auth', status: 'operational', latency_ms: 12, uptime: '100.0%' },
-            { name: 'Astropic Frontier Tensor Cluster', status: 'operational', latency_ms: 210, uptime: '99.985%' },
-            { name: 'Speculative Reasoning Engine', status: 'operational', latency_ms: 340, uptime: '99.991%' },
-            { name: 'Quantum Flash Edge Micro-Runtimes', status: 'operational', latency_ms: 45, uptime: '100.0%' },
-            { name: 'Autonomous Agent Orchestrator', status: 'operational', latency_ms: 75, uptime: '99.972%' },
-            { name: 'Multimodal Vision/Audio Pipeline', status: 'operational', latency_ms: 280, uptime: '99.964%' },
-            { name: 'Aurix Enterprise Bridge Adapter', status: 'operational', latency_ms: 88, uptime: '99.995%' },
-            { name: 'Double-Entry Usage & Billing Ledger', status: 'operational', latency_ms: 15, uptime: '100.0%' },
-          ]
-        });
-        setLoading(false);
-      });
+      .catch(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadStatus();
   }, []);
 
   return (
-    <div className="section-py">
-      <div className="container" style={{ maxWidth: '960px' }}>
-        {/* Header */}
-        <div style={{ marginBottom: '40px' }}>
-          <span className="dev-badge" style={{ marginBottom: '14px' }}>Real-Time System Health</span>
-          <h1 style={{ marginBottom: '16px' }}>Service Status & Availability</h1>
-          <p>
-            Continuous live status and latency telemetry across all Astropic Gateway clusters, cryptographic key vaults, and sovereign model runtimes.
-          </p>
+    <div className="container" style={{ paddingTop: '48px', paddingBottom: '72px', maxWidth: '980px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '24px' }}>
+        <div>
+          <span className="dev-badge badge-teal" style={{ marginBottom: '8px' }}>
+            <span className="status-dot operational" />
+            GET /api/status
+          </span>
+          <h1>System &amp; Gateway Health</h1>
         </div>
+        <button className="btn btn-secondary btn-sm" onClick={loadStatus} disabled={loading}>
+          <RefreshCw size={13} />
+          <span>{loading ? 'Refreshing...' : 'Refresh Telemetry'}</span>
+        </button>
+      </div>
 
-        {/* Global Status Banner */}
-        <div className="card card-luxury" style={{ padding: '28px', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{
-              width: '12px',
-              height: '12px',
-              borderRadius: '50%',
-              backgroundColor: '#16a34a',
-            }} />
-            <div>
-              <h2 style={{ fontSize: '1.4rem', color: 'var(--text-primary)' }}>All Systems Operational</h2>
-              <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                Verified 30-Day Global Uptime: <strong>{statusData?.global_uptime_30d || '99.994%'}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ fontFamily: 'var(--font-body)', fontSize: '12px', color: 'var(--text-muted)' }}>
-            Updated: {statusData ? new Date(statusData.timestamp).toLocaleTimeString() : 'Live'}
+      {/* Live Summary Banner */}
+      <div className="dark-panel" style={{ padding: '24px', marginBottom: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '16px' }}>
+        <div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: '#94A3B8' }}>GATEWAY STATUS</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', color: '#12A594', fontWeight: 600, marginTop: '4px' }}>
+            {status?.system_status === 'all_systems_operational' ? 'OPERATIONAL' : 'CHECKING'}
           </div>
         </div>
+        <div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: '#94A3B8' }}>ACTIVE MODELS</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', color: '#F8FAFC', fontWeight: 600, marginTop: '4px' }}>
+            {status?.active_models_count ?? 0}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: '#94A3B8' }}>LOGGED REQUESTS</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', color: '#F8FAFC', fontWeight: 600, marginTop: '4px' }}>
+            {status?.total_logged_requests ?? 0}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: '#94A3B8' }}>AVG LATENCY</div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', color: '#F8FAFC', fontWeight: 600, marginTop: '4px' }}>
+            {status?.avg_gateway_latency_ms ?? 0} ms
+          </div>
+        </div>
+      </div>
 
-        {/* Subsystems Health Table */}
-        <div className="card" style={{ padding: '28px' }}>
-          <h3 style={{ marginBottom: '20px' }}>Subsystem Telemetry</h3>
-          
-          <table className="table-editorial">
-            <thead>
-              <tr>
-                <th>Subsystem Component</th>
-                <th>Status</th>
-                <th>Measured Latency</th>
-                <th>30-Day SLA Uptime</th>
+      {/* Subsystems Table */}
+      <div className="card" style={{ overflow: 'hidden', marginBottom: '24px' }}>
+        <table className="table-editorial">
+          <thead>
+            <tr>
+              <th>Subsystem</th>
+              <th>Scope / Capacity</th>
+              <th>Observed Latency</th>
+              <th>State</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(status?.subsystems || []).map((sub: any) => (
+              <tr key={sub.name}>
+                <td style={{ fontWeight: 500 }}>{sub.name}</td>
+                <td><code>{sub.scope}</code></td>
+                <td style={{ fontFamily: 'var(--font-mono)' }}>{sub.latency_ms} ms</td>
+                <td>
+                  <span className="dev-badge badge-teal">
+                    <CheckCircle2 size={12} />
+                    {sub.status}
+                  </span>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {statusData?.subsystems?.map((sub: any) => (
-                <tr key={sub.name}>
-                  <td><strong>{sub.name}</strong></td>
-                  <td>
-                    <span className="dev-badge">
-                      {sub.status === 'operational' ? 'Operational' : 'Degraded'}
-                    </span>
-                  </td>
-                  <td style={{ fontFamily: 'var(--font-mono)' }}>{sub.latency_ms}ms</td>
-                  <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', fontWeight: 600 }}>{sub.uptime}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Gateway Regions */}
+      <div className="card" style={{ padding: '20px' }}>
+        <h3 style={{ marginBottom: '12px' }}>Configured Gateway Regions</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+          {(status?.regions || []).map((r: any) => (
+            <div key={r.id} style={{ padding: '12px', border: '1px solid var(--light-border)', borderRadius: '6px', backgroundColor: 'var(--cloud-white)' }}>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600 }}>{r.id}</div>
+              <div style={{ fontSize: '13px', color: 'var(--slate)', margin: '2px 0 6px' }}>{r.name}</div>
+              <span className="dev-badge badge-teal">{r.status}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>

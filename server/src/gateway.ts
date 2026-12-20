@@ -11,6 +11,25 @@ export interface AuthenticatedGatewayRequest extends Request {
   startTime?: number;
 }
 
+function resolveRequiredScope(baseUrl: string, method: string): string {
+  if (baseUrl.includes('/v1/chat') || baseUrl.includes('/v1/completions')) return 'chat:write';
+  if (baseUrl.includes('/v1/embeddings')) return 'embeddings:write';
+  if (baseUrl.includes('/v1/agents')) return method === 'GET' ? 'agents:read' : 'agents:write';
+  if (baseUrl.includes('/v1/multimodal')) return 'multimodal:write';
+  if (baseUrl.includes('/v1/evaluations')) return 'evaluations:write';
+  if (baseUrl.includes('/v1/usage')) return 'usage:read';
+  if (baseUrl.includes('/v1/models')) return 'models:read';
+  return '*';
+}
+
+function hasScope(scopes: string[], required: string): boolean {
+  if (!scopes || scopes.length === 0) return false;
+  if (scopes.includes('*')) return true;
+  if (scopes.includes(required)) return true;
+  const [namespace] = required.split(':');
+  return scopes.includes(`${namespace}:*`);
+}
+
 export function gatewayAuthMiddleware(
   req: AuthenticatedGatewayRequest,
   res: Response,
@@ -39,7 +58,6 @@ export function gatewayAuthMiddleware(
 
   const rawKey = authHeader.substring(7).trim();
   const keyHash = db.hashApiKey(rawKey);
-
   const matchedKey = db.apiKeys.find(k => k.keyHash === keyHash);
 
   if (!matchedKey) {
@@ -66,16 +84,51 @@ export function gatewayAuthMiddleware(
     return;
   }
 
-  // Update last used timestamp
+  if (matchedKey.expiresAt && new Date(matchedKey.expiresAt).getTime() <= Date.now()) {
+    res.status(401).json({
+      error: {
+        message: 'This API key has expired. Rotate or issue a new key in the Developer Console.',
+        type: 'authentication_error',
+        code: 'expired_api_key',
+        request_id: requestId,
+      },
+    });
+    return;
+  }
+
+  const requiredScope = resolveRequiredScope(req.baseUrl || req.path, req.method);
+  if (!hasScope(matchedKey.scopes, requiredScope)) {
+    res.status(403).json({
+      error: {
+        message: `API key lacks required permission scope '${requiredScope}'.`,
+        type: 'permission_error',
+        code: 'insufficient_scope',
+        request_id: requestId,
+      },
+    });
+    return;
+  }
+
   matchedKey.lastUsedAt = new Date().toISOString();
   req.apiKeyRecord = matchedKey;
 
-  // Resolve project
   const project = db.projects.find(p => p.id === matchedKey.projectId) || db.projects[0];
   req.project = project;
 
-  // Check rate limit
-  const rl = rateLimiter.check(matchedKey.id, CONFIG.RATE_LIMIT_DEFAULT_RPM);
+  if (project && project.monthlySpendLimitUsd > 0 && project.currentSpendUsd >= project.monthlySpendLimitUsd) {
+    res.status(429).json({
+      error: {
+        message: `Project monthly spend limit ($${project.monthlySpendLimitUsd.toFixed(2)}) reached.`,
+        type: 'billing_limit_exceeded',
+        code: 'spend_limit_exceeded',
+        request_id: requestId,
+      },
+    });
+    return;
+  }
+
+  const limitRpm = project?.rateLimitRpm || CONFIG.RATE_LIMIT_DEFAULT_RPM;
+  const rl = rateLimiter.check(matchedKey.id, limitRpm);
   res.setHeader('X-RateLimit-Limit-Requests', rl.limit.toString());
   res.setHeader('X-RateLimit-Remaining-Requests', rl.remaining.toString());
   res.setHeader('X-RateLimit-Reset', rl.resetSeconds.toString());
@@ -106,7 +159,7 @@ export function recordGatewayMetrics(
   statusCode: number = 200,
   error?: string
 ) {
-  const latencyMs = req.startTime ? Date.now() - req.startTime : 120;
+  const latencyMs = req.startTime ? Math.max(1, Date.now() - req.startTime) : 120;
   if (!res.headersSent) {
     res.setHeader('X-Astropic-Processing-Ms', latencyMs.toString());
     res.setHeader('X-Astropic-Model', modelId);
@@ -133,7 +186,6 @@ export function recordGatewayMetrics(
 
   db.requestLogs.push(logRecord);
 
-  // Update project spend
   if (req.project) {
     req.project.currentSpendUsd = Number((req.project.currentSpendUsd + costUsd).toFixed(6));
   }

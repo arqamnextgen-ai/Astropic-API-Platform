@@ -12,32 +12,21 @@ export const Monogram: React.FC<MonogramProps> = ({ size = 32 }) => {
       viewBox="0 0 36 36"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      style={{ display: 'block', flexShrink: 0 }}
+      aria-label="ASTROPIC AI Monogram"
     >
-      <defs>
-        <linearGradient id="astropicGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#8b0000" />    {/* Harvard Crimson */}
-          <stop offset="60%" stopColor="#2c1810" />
-          <stop offset="100%" stopColor="#0f172a" />   {/* Oxford Midnight Navy */}
-        </linearGradient>
-        <radialGradient id="azureGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#38bdf8" />
-          <stop offset="100%" stopColor="#0284c7" />  {/* Quantum Azure */}
-        </radialGradient>
-      </defs>
-      
-      {/* Background Rounded Shield */}
-      <rect width="36" height="36" rx="8" fill="url(#astropicGrad)" />
-      
-      {/* Precision Astropic Chevron Monogram */}
+      <rect width="36" height="36" rx="8" fill="#0C1422" />
+      <rect x="0.75" y="0.75" width="34.5" height="34.5" rx="7.25" stroke="#273449" strokeWidth="1.5" />
       <path
-        d="M18 7L27 28H21.5L18 19L14.5 28H9L18 7Z"
-        fill="#fbfbf9"
+        d="M18 7.5L26.5 27H22.4L18 16.4L13.6 27H9.5L18 7.5Z"
+        fill="#F8FAFC"
       />
-      
-      {/* Quantum Azure Core Node */}
-      <circle cx="18" cy="14" r="2.4" fill="url(#azureGlow)" />
-      <circle cx="18" cy="14" r="4.2" stroke="#0284c7" strokeWidth="0.75" strokeOpacity="0.4" />
+      <path
+        d="M14.2 21.8H21.8"
+        stroke="#12A594"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <circle cx="27.5" cy="9.5" r="2.2" fill="#635BFF" />
     </svg>
   );
 };

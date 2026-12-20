@@ -1,14 +1,14 @@
 # ASTROPIC API PLATFORM
 
-> **"One API. A Universe of AI Capabilities."**
+> **"Intelligence. Integrated."**
 
-An independent, full-stack AI API Platform, Sovereign API Gateway, Foundation Model Registry, Multimodal Engine, Autonomous Agent Orchestrator, and Developer Console built with **TypeScript**, **Node.js / Express**, and **React / Vite**.
+An independent AI API Infrastructure and Developer Platform by **ASTROPIC AI** — built with **TypeScript**, **Node.js / Express**, and **React / Vite**.
 
 ---
 
 ## Table of Contents
 
-- [Architecture Overview](#architecture-overview)
+- [Architecture & Capabilities](#architecture--capabilities)
 - [Model Registry](#model-registry)
 - [Directory Structure](#directory-structure)
 - [Getting Started](#getting-started)
@@ -20,26 +20,26 @@ An independent, full-stack AI API Platform, Sovereign API Gateway, Foundation Mo
 - [Running Tests](#running-tests)
 - [API Endpoints](#api-endpoints)
 - [Web Portal & Developer Console](#web-portal--developer-console)
-- [Documentation](#documentation)
+- [Platform Documentation & Audits](#platform-documentation--audits)
 
 ---
 
-## Architecture Overview
+## Architecture & Capabilities
 
 - **Sovereign API Gateway (`server/`):**
-  - OpenAI-SDK-compatible endpoints (`/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/models`) alongside native Astropic Sovereign endpoints (`/v1/agents`, `/v1/multimodal`, `/v1/evaluations`, `/v1/usage`).
+  - OpenAI-SDK-compatible endpoints (`/v1/chat/completions`, `/v1/completions`, `/v1/embeddings`, `/v1/models`) alongside native Astropic endpoints (`/v1/agents`, `/v1/multimodal`, `/v1/evaluations`, `/v1/usage`).
   - Supports REST responses, Server-Sent Events (SSE) streaming, structured JSON outputs, and tool calling.
-  - Token-bucket rate limiter (`server/src/rateLimiter.ts`) with per-key quota enforcement and reset metadata.
-  - Usage and cost metering derived directly from model pricing matrices (`server/src/providerRouter.ts`).
-- **Cryptographic Key Vault (`server/src/db.ts`):**
-  - Zero-trust key storage using `SHA-256` digests (`sk-astropic-...` prefix); plaintext keys are displayed only once at creation time.
-  - Automatic initialization of a local JSON store (`server/data/astropic_store.json`) with demo project, logs, and agent task seeds when starting fresh.
-- **Autonomous Agent Engine (`server/src/agentRunner.ts`):**
-  - Deterministic multi-step execution state machine:
-    `QUEUED` → `PLANNING` → `AWAITING_APPROVAL` → `RUNNING` → `VERIFYING` → `COMPLETED` (with `FAILED` and `CANCELLED` terminal states).
-- **Developer Console & AGI/ASI Studio (`client/`):**
-  - Public platform pages, interactive API playground, SDK guides, and an interactive **AGI & ASI Research Studio** (`/studio/agi-asi`) featuring `AgiAsiVisualizer`.
-  - Full **Developer Console** (`/console`) for managing projects, API keys, usage, billing, logs, agents, evaluations, deployments, webhooks, and settings.
+  - Enforces rolling 60-second token-bucket rate limits (`server/src/rateLimiter.ts`) and monthly project spend ceilings.
+  - Server-side prompt/completion token metering and USD cost calculation (`server/src/providerRouter.ts`).
+- **Cryptographic Key Vault (`server/src/db.ts`, `server/src/gateway.ts`):**
+  - Zero-trust key storage using `SHA-256` digests (`sk-astropic-...`); plaintext keys are revealed only once on creation or rotation (`POST /api/keys/:id/rotate`).
+  - Route-level permission scope validation (`chat:write`, `embeddings:write`, `agents:write`, `models:read`, `usage:read`) and expiration enforcement.
+- **Organisation, Team RBAC & Playground Proxy (`server/src/routes/`):**
+  - Multi-project organisation boundaries (`/api/org`), role-based team management (`/api/org/team`), and configurable spend/RPM guardrails (`/api/org/limits`).
+  - Secure server-side Playground proxy (`POST /api/playground/execute`) eliminating hardcoded secrets from browser bundles.
+- **Developer Portal & Console (`client/`):**
+  - Light mode (`#F8FAFC` / `#111827`) for documentation (`Manrope`) and account management (`Inter`), paired with Dark Console (`#0C1422` / `#273449`) for the 3-column API Playground, code blocks (`Geist Mono`), and interactive request lifecycle visualizer.
+  - Local technical photography assets in `client/public/images/`.
 
 ---
 
@@ -63,25 +63,15 @@ Defined in [`server/src/modelRegistry.ts`](server/src/modelRegistry.ts):
 ## Directory Structure
 
 ```text
-├── docs/
-│   ├── ASTROPIC_AGI_ASI_RESEARCH_ROADMAP.md
-│   ├── ASTROPIC_API_SPECIFICATION.md
-│   ├── ASTROPIC_AURIX_INTEGRATION.md
-│   ├── ASTROPIC_BILLING_ARCHITECTURE.md
-│   ├── ASTROPIC_IMPLEMENTATION_AUDIT.md
-│   ├── ASTROPIC_MODEL_REGISTRY.md
-│   ├── ASTROPIC_PRODUCT_ARCHITECTURE.md
-│   ├── ASTROPIC_SECURITY_ARCHITECTURE.md
-│   └── ASTROPIC_TEST_REPORT.md
+├── docs/                       # Platform architecture, design system & security audit specs
 ├── server/
 │   ├── src/
-│   │   ├── routes/             # REST endpoints (auth, keys, projects, chat, agents, billing, etc.)
-│   │   ├── tests/
-│   │   │   └── api.test.ts     # Automated integration test suite
+│   │   ├── routes/             # REST endpoints (chat, models, agents, org, keys, playground, etc.)
+│   │   ├── tests/api.test.ts   # Automated Node.js test suite
 │   │   ├── agentRunner.ts      # Deterministic agent state machine
 │   │   ├── config.ts           # Environment & server configuration
-│   │   ├── db.ts               # JSON file store & SHA-256 cryptographic key vault
-│   │   ├── gateway.ts          # Bearer authentication & rate-limit middleware
+│   │   ├── db.ts               # JSON store & SHA-256 cryptographic key vault
+│   │   ├── gateway.ts          # Auth, scopes, expiration, spend & rate-limit middleware
 │   │   ├── index.ts            # Express server entry point (:4000)
 │   │   ├── modelRegistry.ts    # Official model catalog & metadata
 │   │   ├── providerRouter.ts   # Inference, streaming, cost metering & embeddings
@@ -89,18 +79,19 @@ Defined in [`server/src/modelRegistry.ts`](server/src/modelRegistry.ts):
 │   ├── package.json
 │   └── tsconfig.json
 ├── client/
+│   ├── public/images/          # Local technical infrastructure photography assets
 │   ├── src/
-│   │   ├── components/         # Navbar, Footer, Monogram, CodeBlock, TelemetryBar, AgiAsiVisualizer
-│   │   ├── pages/              # Public pages (Home, Models, Capabilities, Docs, Playground, AGI Studio, etc.)
-│   │   ├── pages/console/      # Developer Console (Dashboard, Projects, API Keys, Usage, Billing, Agents, etc.)
-│   │   ├── styles/index.css    # Design system & typography
+│   │   ├── components/         # Monogram, Navbar, Footer, CodeBlock, InfrastructureVisualizer
+│   │   ├── pages/              # Public portal & 3-column dark-mode Playground
+│   │   ├── pages/console/      # Developer Console (Overview, Keys, Usage, Billing, Limits, Team, etc.)
+│   │   ├── styles/index.css    # Design tokens (#111827, #F8FAFC, #635BFF, #12A594, #0C1422)
 │   │   ├── App.tsx
 │   │   └── main.tsx
 │   ├── index.html
 │   ├── package.json
 │   ├── tsconfig.json
-│   └── vite.config.ts          # Vite dev server (:3000) with proxy to :4000
-├── .env.example                # Sample environment variables (never commit .env)
+│   └── vite.config.ts
+├── .env.example
 ├── .gitignore
 ├── package.json
 └── README.md
@@ -112,12 +103,10 @@ Defined in [`server/src/modelRegistry.ts`](server/src/modelRegistry.ts):
 
 ### Prerequisites
 
-- **Node.js** `>= 20` (tested on Node.js v24)
+- **Node.js** `>= 20`
 - **npm**
 
 ### Installation
-
-Install dependencies for both the backend gateway and frontend client:
 
 ```bash
 npm install --prefix server
@@ -126,24 +115,13 @@ npm install --prefix client
 
 ### Environment Configuration
 
-Environment files (`.env`, `.env.*`) are intentionally excluded via `.gitignore`.
-To customize local server settings, copy `.env.example` into `server/.env`:
+Environment files (`.env`, `.env.*`) are excluded via `.gitignore`. Copy `.env.example` to `server/.env` if customizing ports or secrets:
 
 ```bash
 cp .env.example server/.env
 ```
 
-Available variables (defined in [`server/src/config.ts`](server/src/config.ts)):
-
-| Variable | Default | Description |
-| :--- | :--- | :--- |
-| `PORT` | `4000` | Port for the Express API Gateway |
-| `CLIENT_ORIGIN` | `http://localhost:3000` | Allowed frontend origin |
-| `JWT_SECRET` | *(local dev fallback)* | Secret used for signing auth tokens |
-
 ### Running Locally
-
-Start both the backend gateway and the frontend development server in separate terminals:
 
 ```bash
 # Terminal 1: API Gateway (:4000)
@@ -152,8 +130,6 @@ npm run server
 # Terminal 2: Web Application & Developer Console (:3000)
 npm run client
 ```
-
-The Vite dev server (`http://localhost:3000`) automatically proxies `/v1` and `/api` requests to `http://localhost:4000`.
 
 ### Building for Production
 
@@ -166,73 +142,50 @@ npm start
 
 ## Running Tests
 
-Build the server first if `server/dist` does not exist yet, then run the Node.js native test runner:
-
 ```bash
 npm run build --prefix server
-npm test --prefix server
+npm test
 ```
-
-This runs [`server/src/tests/api.test.ts`](server/src/tests/api.test.ts) covering:
-1. Model registry lineup & capabilities
-2. SHA-256 API key hashing & one-time reveal contract
-3. Token-bucket rate limiter enforcement
-4. Autonomous agent state machine lifecycle
-5. Token & USD cost metering accuracy
-6. 1,536-dimensional normalized embeddings generation
-7. Sovereign reasoning & code synthesis responses
 
 ---
 
 ## API Endpoints
 
-### Health & Public Models
-- `GET /v1/health` and `GET /api/status` — Gateway operational health check
-- `GET /v1/models` — List all available models
-- `GET /v1/models/:model_id` — Retrieve metadata for a specific model
-
-### Gateway-Protected Endpoints (`Authorization: Bearer <API_KEY>`)
-- `POST /v1/chat/completions` — Chat completions (OpenAI SDK compatible, supports streaming & JSON output)
-- `POST /v1/completions` — Text completions
-- `POST /v1/embeddings` — Dense vector embeddings
-- `POST /v1/agents/tasks` — Create an autonomous agent task
-- `GET /v1/agents/tasks/:task_id` — Inspect agent task state & steps
-- `POST /v1/agents/tasks/:task_id/approve` — Approve a task in `AWAITING_APPROVAL`
-- `POST /v1/agents/tasks/:task_id/cancel` — Cancel an active task
-- `POST /v1/multimodal/process` — Multimodal inference pipeline
-- `POST /v1/evaluations/run` — Run model evaluation benchmarks
-- `GET /v1/usage` — Retrieve API usage metrics
-
-### Developer Console Endpoints (`/api/*`)
-- `/api/auth` — Register, login, and profile (`/register`, `/login`, `/me`)
-- `/api/projects` — Project creation and management
-- `/api/keys` — API key issuance and revocation
-- `/api/usage` — Usage ledger and summaries
-- `/api/billing` — Plans, invoices, and subscriptions
-- `/api/webhooks` — Webhook registration and test delivery
-- `/api/aurix` — Aurix enterprise topology and task dispatch
-
-> **Note:** On first boot without an existing store, the server seeds a demo local API key (`sk-astropic-demo-live-key-2026-prod`) and demo developer account in `server/data/astropic_store.json` for local testing.
+- `GET /v1/health` & `GET /api/status` — Gateway operational health, regions, and latency telemetry
+- `GET /api/changelog` — Verified platform and model release notes
+- `GET /v1/models` & `GET /v1/models/:model_id` — Model registry catalog
+- `POST /v1/chat/completions` & `POST /v1/completions` — Chat & text completions (SSE streaming, tools, JSON output)
+- `POST /v1/embeddings` — 1,536-dimensional normalized embeddings
+- `POST /v1/agents/tasks`, `GET /v1/agents/tasks/:task_id`, `.../approve`, `.../cancel` — Autonomous agent lifecycle
+- `POST /v1/multimodal/process` — Multimodal processing pipeline
+- `POST /v1/evaluations/run` — Evaluation benchmark runner
+- `GET /v1/usage` & `GET /api/usage/summary` — Real-time metered usage & latency metrics
+- `GET / POST / DELETE /api/keys` & `POST /api/keys/:id/rotate` — Scoped cryptographic key vault
+- `GET / POST / PATCH / DELETE /api/org/*` — Organisations, team RBAC, and project limits
+- `GET / POST /api/billing/*` — Configured plans, metered statements, and payment methods
+- `GET / POST /api/webhooks/*` — Webhook endpoints & test event delivery
+- `POST /api/playground/execute` — Secure server-proxied playground execution
 
 ---
 
 ## Web Portal & Developer Console
 
-- **Public Portal:** `/` (Home), `/models`, `/capabilities`, `/api`, `/pricing`, `/docs`, `/docs/quickstart`, `/docs/api-reference`, `/docs/sdks`, `/playground`, `/security`, `/enterprise`, `/research`, `/status`, `/contact`, `/studio/agi-asi`
-- **Developer Console:** `/console`, `/console/projects`, `/console/api-keys`, `/console/models`, `/console/usage`, `/console/billing`, `/console/logs`, `/console/playground`, `/console/agents`, `/console/evaluations`, `/console/deployments`, `/console/webhooks`, `/console/settings`
+- **Public Portal:** `/`, `/developers`, `/models`, `/documentation`, `/api-reference`, `/pricing`, `/enterprise`, `/security`, `/status`, `/changelog`, `/contact`, `/playground`
+- **Developer Console:** `/console`, `/console/overview`, `/console/projects`, `/console/models`, `/console/api-keys`, `/console/usage`, `/console/billing`, `/console/logs`, `/console/webhooks`, `/console/limits`, `/console/team`, `/console/settings`, `/console/playground`
 
 ---
 
-## Documentation
+## Platform Documentation & Audits
 
-Detailed architectural and security specifications are available in the [`docs/`](docs/) directory:
-
-- [Product Architecture](docs/ASTROPIC_PRODUCT_ARCHITECTURE.md)
-- [API Specification](docs/ASTROPIC_API_SPECIFICATION.md)
-- [Model Registry](docs/ASTROPIC_MODEL_REGISTRY.md)
-- [Security Architecture](docs/ASTROPIC_SECURITY_ARCHITECTURE.md)
-- [Billing Architecture](docs/ASTROPIC_BILLING_ARCHITECTURE.md)
-- [AGI & ASI Research Roadmap](docs/ASTROPIC_AGI_ASI_RESEARCH_ROADMAP.md)
-- [Aurix Integration](docs/ASTROPIC_AURIX_INTEGRATION.md)
-- [Implementation Audit](docs/ASTROPIC_IMPLEMENTATION_AUDIT.md)
-- [Automated Test Report](docs/ASTROPIC_TEST_REPORT.md)
+- [Design Audit](docs/API_PLATFORM_DESIGN_AUDIT.md)
+- [Brand Identity](docs/API_PLATFORM_BRAND_IDENTITY.md)
+- [Color Palette](docs/API_PLATFORM_COLOR_PALETTE.md)
+- [Typography](docs/API_PLATFORM_TYPOGRAPHY.md)
+- [Image Asset Inventory](docs/API_PLATFORM_IMAGE_ASSET_INVENTORY.md)
+- [Motion Guidelines](docs/API_PLATFORM_MOTION_GUIDELINES.md)
+- [Information Architecture](docs/API_PLATFORM_INFORMATION_ARCHITECTURE.md)
+- [Design System](docs/API_PLATFORM_DESIGN_SYSTEM.md)
+- [API Reference Audit](docs/API_REFERENCE_AUDIT.md)
+- [Security UX Guidelines](docs/API_SECURITY_UX_GUIDELINES.md)
+- [Implementation Plan](docs/API_PLATFORM_IMPLEMENTATION_PLAN.md)
+- [Functional Verification](docs/API_PLATFORM_FUNCTIONAL_VERIFICATION.md)

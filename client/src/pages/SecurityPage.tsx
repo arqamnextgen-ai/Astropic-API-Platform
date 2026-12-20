@@ -1,76 +1,60 @@
 import React from 'react';
-import { ShieldCheck, Lock, Key, Server, FileCheck, CheckCircle } from 'lucide-react';
+import { ShieldCheck, Key, Lock, RefreshCw, AlertTriangle, ArrowUpRight } from 'lucide-react';
 
 interface SecurityPageProps {
   navigate: (route: string) => void;
 }
 
 export const SecurityPage: React.FC<SecurityPageProps> = ({ navigate }) => {
+  const controls = [
+    { icon: Key, title: 'SHA-256 Key Vault', detail: 'Plaintext API keys are generated using 24 bytes of CSPRNG entropy, revealed once upon creation, and stored exclusively as 64-character SHA-256 hex digests.' },
+    { icon: Lock, title: 'Route-Level Scope Enforcement', detail: 'Gateway middleware verifies scoped permissions (chat:write, embeddings:write, agents:write, models:read, usage:read) and rejects unauthorized routes with HTTP 403.' },
+    { icon: RefreshCw, title: 'Expiration & Instant Rotation', detail: 'Keys support configurable expiration timestamps and single-action rotation (POST /api/keys/:id/rotate) that immediately revokes the prior key.' },
+    { icon: AlertTriangle, title: 'Spend & Rate Guardrails', detail: 'Every authenticated request validates rolling 60-second token-bucket RPM limits and enforces project monthly spend ceilings server-side.' },
+  ];
+
   return (
-    <div className="section-py">
-      <div className="container" style={{ maxWidth: '960px' }}>
-        {/* Header */}
-        <div style={{ marginBottom: '40px' }}>
-          <span className="dev-badge" style={{ marginBottom: '14px' }}>Enterprise Assurance</span>
-          <h1 style={{ marginBottom: '16px' }}>Security & Tenant Isolation Architecture</h1>
-          <p>
-            Astropic is architected under zero-trust enterprise security invariants. We guarantee deterministic tenant isolation, cryptographic key hashing, containerized tool sandboxing, and verifiable zero-data retention policies.
-          </p>
-        </div>
-
-        {/* Security Controls Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px', marginBottom: '48px' }}>
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-              <Key size={20} style={{ color: 'var(--text-secondary)' }} />
-              <h4>SHA-256 Key Vault</h4>
+    <div>
+      <section style={{ backgroundColor: '#0C1422', color: '#F8FAFC', padding: '64px 0', borderBottom: '1px solid #273449' }}>
+        <div className="container">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '36px', alignItems: 'center' }}>
+            <div>
+              <span className="dev-badge" style={{ marginBottom: '12px', backgroundColor: 'rgba(18, 165, 148, 0.14)', borderColor: 'rgba(18, 165, 148, 0.35)', color: '#12A594' }}>
+                Security Architecture
+              </span>
+              <h1 style={{ color: '#F8FAFC', marginBottom: '14px' }}>Cryptographic Trust at Every Request Boundary</h1>
+              <p style={{ color: '#CBD5E1', marginBottom: '22px' }}>
+                No secret keys are persisted in plaintext, exposed in browser source code, or printed to gateway logs.
+              </p>
+              <button className="btn btn-primary" onClick={() => navigate('/console/api-keys')}>
+                <ShieldCheck size={15} />
+                <span>Manage API Keys</span>
+                <ArrowUpRight size={14} />
+              </button>
             </div>
-            <p style={{ fontSize: '13.5px' }}>
-              Plaintext API secrets are presented exactly once upon creation. Astropic databases store only a 256-bit cryptographic digest. Compromised keys can be revoked instantly within 50ms.
-            </p>
-          </div>
-
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-              <Lock size={20} style={{ color: 'var(--text-secondary)' }} />
-              <h4>Zero-Data Retention Mode</h4>
+            <div style={{ borderRadius: '10px', overflow: 'hidden', border: '1px solid #273449' }}>
+              <img src="/images/server-architecture.jpg" alt="Hardware Security Infrastructure" style={{ width: '100%', height: '280px', objectFit: 'cover', display: 'block' }} />
             </div>
-            <p style={{ fontSize: '13.5px' }}>
-              Enterprise tenants can enable strict volatile memory execution. Ingress prompts and model generations are processed in RAM and discarded immediately without persistent logging.
-            </p>
-          </div>
-
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-              <Server size={20} style={{ color: 'var(--text-secondary)' }} />
-              <h4>Isolated Tool Containers</h4>
-            </div>
-            <p style={{ fontSize: '13.5px' }}>
-              Model-directed Python code execution, file parsers, and web tools run in unprivileged containers with hard 5-second timeouts, restricted network egress, and 512MB memory limits.
-            </p>
           </div>
         </div>
+      </section>
 
-        {/* Verification Checkpoints */}
-        <div className="card" style={{ padding: '32px', marginBottom: '40px' }}>
-          <h3 style={{ marginBottom: '20px' }}>Verified Implementation Controls</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {[
-              'Tenant isolation enforced at gateway ingress by Project ID boundary',
-              'Cryptographic entropy generation (32-byte pseudo-random numbers)',
-              'TLS 1.3 enforced across all public endpoints with HSTS preloading',
-              'mTLS mutual certificate authentication for Aurix enterprise bridges',
-              'Fine-grained API key scopes (models:read, chat:write, agents:write)',
-              'Real-time token-bucket rate limiting with automated abuse mitigation',
-            ].map(item => (
-              <div key={item} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13.5px' }}>
-                <CheckCircle size={16} style={{ color: '#16a34a', flexShrink: 0 }} />
-                <span>{item}</span>
-              </div>
-            ))}
+      <section className="section">
+        <div className="container">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
+            {controls.map(c => {
+              const Icon = c.icon;
+              return (
+                <div key={c.title} className="card" style={{ padding: '24px' }}>
+                  <Icon size={20} style={{ color: 'var(--teal)', marginBottom: '12px' }} />
+                  <h3 style={{ marginBottom: '8px' }}>{c.title}</h3>
+                  <p style={{ fontSize: '13.5px' }}>{c.detail}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

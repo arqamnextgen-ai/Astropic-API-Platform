@@ -6,7 +6,11 @@ const router = Router();
 
 // GET /api/projects
 router.get('/', (req: Request, res: Response) => {
-  res.json({ projects: db.projects });
+  const orgId = req.query.organisationId as string | undefined;
+  const projects = orgId
+    ? db.projects.filter(p => p.organisationId === orgId)
+    : db.projects;
+  res.json({ projects });
 });
 
 // POST /api/projects
@@ -16,6 +20,7 @@ router.post('/', (req: Request, res: Response) => {
     description = '',
     environment = 'development',
     monthlySpendLimitUsd = 500,
+    organisationId = db.organisations[0]?.id || 'org_astropic_core',
   } = req.body;
 
   if (!name) {
@@ -26,13 +31,16 @@ router.post('/', (req: Request, res: Response) => {
   const projId = 'proj_ast_' + crypto.randomBytes(6).toString('hex');
   const project = {
     id: projId,
-    userId: db.users[0].id,
+    organisationId,
+    userId: db.users[0]?.id || 'user_astropic_demo_admin',
     name,
     description,
     environment,
-    plan: 'Pro',
+    plan: 'Developer',
     monthlySpendLimitUsd: Number(monthlySpendLimitUsd),
     currentSpendUsd: 0,
+    rateLimitRpm: 90,
+    alertThresholdPct: 80,
     createdAt: new Date().toISOString(),
   };
 
@@ -50,10 +58,13 @@ router.patch('/:id', (req: Request, res: Response) => {
     return;
   }
 
-  const { name, description, monthlySpendLimitUsd } = req.body;
+  const { name, description, environment, monthlySpendLimitUsd, rateLimitRpm, alertThresholdPct } = req.body;
   if (name !== undefined) project.name = name;
   if (description !== undefined) project.description = description;
+  if (environment !== undefined) project.environment = environment;
   if (monthlySpendLimitUsd !== undefined) project.monthlySpendLimitUsd = Number(monthlySpendLimitUsd);
+  if (rateLimitRpm !== undefined) project.rateLimitRpm = Number(rateLimitRpm);
+  if (alertThresholdPct !== undefined) project.alertThresholdPct = Number(alertThresholdPct);
 
   db.save();
   res.json({ project });

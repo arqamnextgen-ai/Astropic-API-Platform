@@ -1,5 +1,4 @@
 import React from 'react';
-import { Code2, Package, Terminal, ArrowUpRight } from 'lucide-react';
 import { CodeBlock } from '../components/CodeBlock';
 
 interface SdksPageProps {
@@ -7,86 +6,50 @@ interface SdksPageProps {
 }
 
 export const SdksPage: React.FC<SdksPageProps> = ({ navigate }) => {
-  const pyInstall = `pip install astropic-sdk`;
-  const nodeInstall = `npm install @astropic/sdk`;
+  const pyCode = `import os
+from openai import OpenAI
 
-  const pyCode = `from astropic import AstropicClient
-
-# Initialize sovereign client
-client = AstropicClient(api_key=os.environ.get("ASTROPIC_API_KEY"))
-
-# Execute deep reasoning completion
-response = client.chat.completions.create(
-    model="astropic-frontier-reasoning-1",
-    messages=[
-        {"role": "system", "content": "You are a formal logic prover."},
-        {"role": "user", "content": "Verify invariant stability in a distributed consensus protocol."}
-    ],
-    temperature=0.1
+client = OpenAI(
+    api_key=os.environ["ASTROPIC_API_KEY"],
+    base_url="http://localhost:4000/v1",
 )
 
-print(response.choices[0].message.content)`;
+res = client.chat.completions.create(
+    model="astropic-frontier-reasoning-1",
+    messages=[{"role": "user", "content": "Prove shard distribution invariants."}],
+)
+print(res.choices[0].message.content)`;
 
-  const tsCode = `import { Astropic } from '@astropic/sdk';
+  const nodeCode = `import OpenAI from 'openai';
 
-const astropic = new Astropic({
+const client = new OpenAI({
   apiKey: process.env.ASTROPIC_API_KEY,
-  maxRetries: 3,
-  timeoutMs: 10000,
+  baseURL: 'http://localhost:4000/v1',
 });
 
-async function run() {
-  const completion = await astropic.chat.completions.create({
-    model: 'astropic-frontier-1',
-    messages: [{ role: 'user', content: 'Generate high-throughput gateway configuration.' }],
-  });
-
-  console.log(completion.choices[0].message.content);
-}
-
-run();`;
+const embeddings = await client.embeddings.create({
+  model: 'astropic-embed-dense-v2',
+  input: 'ASTROPIC API Infrastructure',
+});
+console.log(embeddings.data[0].embedding.length); // 1536`;
 
   return (
-    <div className="section-py">
-      <div className="container" style={{ maxWidth: '960px' }}>
-        {/* Header */}
-        <div style={{ marginBottom: '40px' }}>
-          <span className="dev-badge" style={{ marginBottom: '14px' }}>Official Client Libraries</span>
-          <h1 style={{ marginBottom: '16px' }}>Supported SDKs & Integrations</h1>
-          <p>
-            Astropic provides fully typed SDKs for Python and TypeScript/JavaScript. In addition, Astropic maintains complete compatibility with existing OpenAI SDKs by setting <code>baseURL="https://api.astropic.com/v1"</code>.
-          </p>
-        </div>
+    <div className="container docs-prose" style={{ paddingTop: '48px', paddingBottom: '72px', maxWidth: '900px' }}>
+      <span className="dev-badge" style={{ marginBottom: '10px' }}>SDK Integrations</span>
+      <h1 style={{ fontSize: '2.1rem', marginBottom: '10px' }}>Official OpenAI-Compatible SDK Usage</h1>
+      <p style={{ marginBottom: '28px' }}>
+        ASTROPIC Gateway implements OpenAI-compatible <code>/v1/chat/completions</code>, <code>/v1/completions</code>, <code>/v1/embeddings</code>, and <code>/v1/models</code> schemas.
+      </p>
 
-        {/* Python SDK */}
-        <div className="card" style={{ padding: '32px', marginBottom: '32px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-            <Package size={22} style={{ color: 'var(--text-secondary)' }} />
-            <h3>Python SDK (<code>astropic-sdk</code>)</h3>
-          </div>
-          <p style={{ marginBottom: '16px' }}>
-            Supports Python 3.10+, asynchronous streaming with <code>AsyncAstropicClient</code>, automatic exponential backoff retries, and native Pydantic structured output models.
-          </p>
-          <div style={{ marginBottom: '16px' }}>
-            <CodeBlock title="Installation" singleCode={pyInstall} language="bash" />
-          </div>
-          <CodeBlock title="Example Python Usage" singleCode={pyCode} language="python" />
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <CodeBlock code={nodeCode} language="typescript" filename="node-sdk-example.ts" />
+        <CodeBlock code={pyCode} language="python" filename="python-sdk-example.py" />
+      </div>
 
-        {/* TypeScript / Node SDK */}
-        <div className="card" style={{ padding: '32px', marginBottom: '32px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-            <Package size={22} style={{ color: 'var(--text-secondary)' }} />
-            <h3>TypeScript / Node.js SDK (<code>@astropic/sdk</code>)</h3>
-          </div>
-          <p style={{ marginBottom: '16px' }}>
-            First-class TypeScript type definitions, zero external runtime bloat, native web Fetch API streaming, and Next.js / Edge Runtime compatibility.
-          </p>
-          <div style={{ marginBottom: '16px' }}>
-            <CodeBlock title="Installation" singleCode={nodeInstall} language="bash" />
-          </div>
-          <CodeBlock title="Example TypeScript Usage" singleCode={tsCode} language="typescript" />
-        </div>
+      <div style={{ marginTop: '24px' }}>
+        <button className="btn btn-secondary" onClick={() => navigate('/api-reference')}>
+          View Native REST Reference
+        </button>
       </div>
     </div>
   );

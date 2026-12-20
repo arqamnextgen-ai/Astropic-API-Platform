@@ -1,263 +1,325 @@
 import React, { useEffect, useState } from 'react';
-import { Key, Plus, Trash2, Copy, Check, AlertTriangle, ShieldCheck, Lock } from 'lucide-react';
+import { Key, Plus, Trash2, Copy, Check, RefreshCw, ShieldCheck, AlertTriangle } from 'lucide-react';
 
-export const ApiKeysPage: React.FC = () => {
+interface ApiKeysPageProps {
+  selectedProjectId: string;
+}
+
+const AVAILABLE_SCOPES = [
+  { id: '*', label: 'Full Access (*)' },
+  { id: 'chat:write', label: 'chat:write' },
+  { id: 'embeddings:write', label: 'embeddings:write' },
+  { id: 'agents:write', label: 'agents:write' },
+  { id: 'multimodal:write', label: 'multimodal:write' },
+  { id: 'models:read', label: 'models:read' },
+  { id: 'usage:read', label: 'usage:read' },
+];
+
+export const ApiKeysPage: React.FC<ApiKeysPageProps> = ({ selectedProjectId }) => {
   const [keys, setKeys] = useState<any[]>([]);
+  const [projects, setProjects] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Creation modal state
+  // Create modal
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [keyName, setKeyName] = useState('');
+  const [keyName, setKeyName] = useState('Production Gateway Key');
+  const [targetProjectId, setTargetProjectId] = useState(selectedProjectId);
+  const [environment, setEnvironment] = useState<'production' | 'staging' | 'development'>('production');
+  const [expiresInDays, setExpiresInDays] = useState<string>('90');
+  const [selectedScopes, setSelectedScopes] = useState<string[]>(['*']);
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const fetchKeys = () => {
-    fetch('/api/keys')
-      .then(res => res.json())
-      .then(data => {
-        setKeys(data.keys || []);
+  // Confirmation modal for destructive revoke / rotate
+  const [confirmAction, setConfirmAction] = useState<{ type: 'revoke' | 'rotate'; key: any } | null>(null);
+
+  const loadData = () => {
+    setLoading(true);
+    const q = selectedProjectId ? `?projectId=${encodeURIComponent(selectedProjectId)}` : '';
+    Promise.all([
+      fetch(`/api/keys${q}`).then(r => r.json()),
+      fetch('/api/projects').then(r => r.json()),
+    ])
+      .then(([kData, pData]) => {
+        setKeys(kData.keys || []);
+        setProjects(pData.projects || []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
   };
 
   useEffect(() => {
-    fetchKeys();
-  }, []);
+    setTargetProjectId(selectedProjectId);
+    loadData();
+  }, [selectedProjectId]);
+
+  const toggleScope = (scopeId: string) => {
+    if (scopeId === '*') {
+      setSelectedScopes(['*']);
+      return;
+    }
+    const next = selectedScopes.filter(s => s !== '*');
+    if (next.includes(scopeId)) {
+      const filtered = next.filter(s => s !== scopeId);
+      setSelectedScopes(filtered.length ? filtered : ['models:read']);
+    } else {
+      setSelectedScopes([...next, scopeId]);
+    }
+  };
 
   const handleCreateKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!keyName.trim()) return;
 
-    try {
-      const res = await fetch('/api/keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: keyName }),
-      });
+    const res = await fetch('/api/keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: keyName,
+        projectId: targetProjectId || selectedProjectId,
+        environment,
+        scopes: selectedScopes,
+        expiresInDays: expiresInDays === 'never' ? null : Number(expiresInDays),
+      }),
+    });
+    const data = await res.json();
+    setCreatedSecret(data.plaintextKey);
+    loadData();
+  };
+
+  const executeConfirmedAction = async () => {
+    if (!confirmAction) return;
+    const { type, key } = confirmAction;
+    setConfirmAction(null);
+
+    if (type === 'revoke') {
+      await fetch(`/api/keys/${key.id}`, { method: 'DELETE' });
+      loadData();
+    } else if (type === 'rotate') {
+      const res = await fetch(`/api/keys/${key.id}/rotate`, { method: 'POST' });
       const data = await res.json();
       setCreatedSecret(data.plaintextKey);
-      fetchKeys();
-    } catch (err) {
-      console.error(err);
+      setShowCreateModal(true);
+      loadData();
     }
   };
 
-  const handleRevokeKey = async (id: string) => {
-    if (!confirm('Are you sure you want to revoke this API key immediately? Any active systems using this secret will receive HTTP 401 Unauthorized.')) {
-      return;
-    }
-
-    try {
-      await fetch(`/api/keys/${id}`, { method: 'DELETE' });
-      fetchKeys();
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleCopySecret = () => {
-    if (createdSecret) {
-      navigator.clipboard.writeText(createdSecret);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
+  const handleCopy = () => {
+    if (!createdSecret) return;
+    navigator.clipboard.writeText(createdSecret);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   return (
     <div>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '20px' }}>
         <div>
-          <span className="dev-badge" style={{ marginBottom: '8px' }}>Cryptographic Vault</span>
-          <h1 style={{ fontSize: '1.8rem' }}>API Key Management</h1>
+          <span className="dev-badge" style={{ marginBottom: '6px' }}>Cryptographic Vault</span>
+          <h1 style={{ fontSize: '1.75rem' }}>API Key Management</h1>
         </div>
         <button
           className="btn btn-primary"
           onClick={() => {
-            setKeyName('Production Ingress Key');
+            setKeyName('Production Gateway Key');
             setCreatedSecret(null);
             setShowCreateModal(true);
           }}
         >
           <Plus size={15} />
-          <span>Generate New API Key</span>
+          <span>Create API Key</span>
         </button>
       </div>
 
-      {/* Security Invariant Notice */}
-      <div style={{
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-medium)',
-        borderRadius: '8px',
-        padding: '16px 20px',
-        marginBottom: '28px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '14px',
-      }}>
-        <ShieldCheck size={24} style={{ color: '#16a34a', flexShrink: 0 }} />
+      {/* Security Rule Banner */}
+      <div className="card" style={{ padding: '14px 18px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <ShieldCheck size={20} style={{ color: 'var(--teal)', flexShrink: 0 }} />
         <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-          Astropic uses zero-trust key storage. Plaintext keys are never stored in the database; only salted <code>SHA-256</code> digests are retained. Your secret key is displayed exactly once upon generation.
+          Keys are hashed with <code>SHA-256</code> on issuance. Complete secret keys are revealed exactly once at creation or rotation and never exposed in logs or subsequent API reads.
         </div>
       </div>
 
-      {/* API Keys Table */}
-      <div className="card" style={{ padding: '24px' }}>
+      {/* Keys Table */}
+      <div className="card" style={{ overflowX: 'auto' }}>
         <table className="table-editorial">
           <thead>
             <tr>
               <th>Name</th>
-              <th>Key Fingerprint</th>
+              <th>Prefix</th>
+              <th>Environment</th>
               <th>Scopes</th>
-              <th>Created</th>
+              <th>Expiration</th>
               <th>Last Used</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {keys.map((k) => (
-              <tr key={k.id}>
-                <td><strong>{k.name}</strong></td>
-                <td><code>{k.keyPrefix}</code></td>
-                <td>
-                  <span className="dev-badge" style={{ fontSize: '10px' }}>
-                    {k.scopes?.join(', ') || '*'}
-                  </span>
-                </td>
-                <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                  {new Date(k.createdAt).toLocaleDateString()}
-                </td>
-                <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
-                  {k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleTimeString() : 'Never'}
-                </td>
-                <td>
-                  <span className="dev-badge">
-                    {k.revoked ? 'Revoked' : 'Active'}
-                  </span>
-                </td>
-                <td>
-                  {!k.revoked && (
-                    <button
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => handleRevokeKey(k.id)}
-                      style={{ color: '#dc2626' }}
-                      title="Revoke key immediately"
-                    >
-                      <Trash2 size={13} />
-                      <span>Revoke</span>
-                    </button>
-                  )}
+            {!loading && keys.length === 0 ? (
+              <tr>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '28px', color: 'var(--slate)' }}>
+                  No API keys found for this project. Create a scoped key to authenticate gateway requests.
                 </td>
               </tr>
-            ))}
+            ) : (
+              keys.map(k => (
+                <tr key={k.id}>
+                  <td style={{ fontWeight: 500 }}>{k.name}</td>
+                  <td><code>{k.keyPrefix}</code></td>
+                  <td><span className="dev-badge badge-neutral">{k.environment || 'production'}</span></td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                      {(k.scopes || []).map((s: string) => (
+                        <code key={s} style={{ fontSize: '11px', backgroundColor: 'var(--bg-subtle)', padding: '2px 6px', borderRadius: '4px' }}>{s}</code>
+                      ))}
+                    </div>
+                  </td>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--slate)' }}>
+                    {k.expiresAt ? k.expiresAt.slice(0, 10) : 'Never'}
+                  </td>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--slate)' }}>
+                    {k.lastUsedAt ? k.lastUsedAt.slice(0, 16).replace('T', ' ') : 'Never'}
+                  </td>
+                  <td>
+                    <span className={`dev-badge ${k.revoked ? 'badge-error' : 'badge-teal'}`}>
+                      {k.revoked ? 'Revoked' : 'Active'}
+                    </span>
+                  </td>
+                  <td>
+                    {!k.revoked && (
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setConfirmAction({ type: 'rotate', key: k })}
+                          title="Rotate Key"
+                        >
+                          <RefreshCw size={12} />
+                          <span>Rotate</span>
+                        </button>
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setConfirmAction({ type: 'revoke', key: k })}
+                          title="Revoke Key"
+                        >
+                          <Trash2 size={12} />
+                          <span>Revoke</span>
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* One-Time Reveal Modal */}
+      {/* Create / One-Time Reveal Modal */}
       {showCreateModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.65)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 2000,
-          padding: '24px',
-        }}>
-          <div className="card card-luxury" style={{ maxWidth: '560px', width: '100%', padding: '32px' }}>
-            {!createdSecret ? (
-              <form onSubmit={handleCreateKey}>
-                <h3 style={{ marginBottom: '8px' }}>Create Sovereign API Key</h3>
-                <p style={{ fontSize: '13.5px', marginBottom: '20px' }}>
-                  Generate a cryptographically secure 32-byte secret key with access to Astropic Gateway endpoints.
-                </p>
-
-                <div style={{ marginBottom: '24px' }}>
-                  <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: '6px' }}>
-                    KEY IDENTIFIER / NAME
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={keyName}
-                    onChange={(e) => setKeyName(e.target.value)}
-                    placeholder="e.g. Production Cluster Ingress Key"
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-medium)',
-                      backgroundColor: 'var(--bg-canvas)',
-                      fontSize: '13.5px',
-                      outline: 'none',
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                  <button type="button" className="btn btn-secondary" onClick={() => setShowCreateModal(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary">
-                    Generate Secret
-                  </button>
-                </div>
-              </form>
-            ) : (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(12, 20, 34, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 200 }}>
+          <div className="card" style={{ width: '100%', maxWidth: '520px', padding: '24px' }}>
+            {createdSecret ? (
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#16a34a', marginBottom: '12px' }}>
-                  <ShieldCheck size={24} />
-                  <h3 style={{ color: 'var(--text-primary)' }}>Save Your Sovereign Secret Key</h3>
-                </div>
-                <p style={{ fontSize: '13px', marginBottom: '20px', color: 'var(--text-secondary)' }}>
-                  Please copy this key and store it securely. For security reasons, <strong>you will not be able to view it again</strong> from your dashboard.
+                <h3 style={{ marginBottom: '8px' }}>Save Your Secret Key</h3>
+                <p style={{ fontSize: '13px', marginBottom: '14px' }}>
+                  Copy this key now. For security, ASTROPIC does not store the plaintext secret and will never display it again.
                 </p>
-
-                <div style={{
-                  backgroundColor: '#0d1117',
-                  borderRadius: '6px',
-                  padding: '14px 16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '13px',
-                  color: '#38bdf8',
-                  marginBottom: '24px',
-                  wordBreak: 'break-all',
-                }}>
-                  <span>{createdSecret}</span>
-                  <button
-                    onClick={handleCopySecret}
-                    className="btn btn-secondary btn-sm"
-                    style={{ marginLeft: '12px', backgroundColor: 'rgba(255,255,255,0.1)', color: '#ffffff', border: 'none' }}
-                  >
-                    {copied ? <Check size={14} style={{ color: '#27c93f' }} /> : <Copy size={14} />}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
-                  </button>
+                <div style={{ backgroundColor: '#0C1422', color: '#12A594', padding: '12px', borderRadius: '6px', fontFamily: 'var(--font-mono)', fontSize: '12.5px', wordBreak: 'break-all', marginBottom: '14px', border: '1px solid #273449' }}>
+                  {createdSecret}
                 </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => {
-                      setShowCreateModal(false);
-                      setCreatedSecret(null);
-                    }}
-                  >
-                    I Have Safely Saved This Key
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button className="btn btn-secondary btn-sm" onClick={handleCopy}>
+                    {copied ? <Check size={13} /> : <Copy size={13} />}
+                    <span>{copied ? 'Copied' : 'Copy Key'}</span>
+                  </button>
+                  <button className="btn btn-primary btn-sm" onClick={() => { setShowCreateModal(false); setCreatedSecret(null); }}>
+                    Done
                   </button>
                 </div>
               </div>
+            ) : (
+              <form onSubmit={handleCreateKey} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <h3>Create Scoped API Key</h3>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '5px' }}>Key Name</label>
+                  <input className="input" required value={keyName} onChange={e => setKeyName(e.target.value)} />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '5px' }}>Project</label>
+                    <select className="select" value={targetProjectId} onChange={e => setTargetProjectId(e.target.value)}>
+                      {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '5px' }}>Environment</label>
+                    <select className="select" value={environment} onChange={e => setEnvironment(e.target.value as any)}>
+                      <option value="production">production</option>
+                      <option value="staging">staging</option>
+                      <option value="development">development</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '5px' }}>Expiration</label>
+                  <select className="select" value={expiresInDays} onChange={e => setExpiresInDays(e.target.value)}>
+                    <option value="30">30 days</option>
+                    <option value="90">90 days</option>
+                    <option value="365">365 days</option>
+                    <option value="never">No expiration</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, marginBottom: '6px' }}>Permission Scopes</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {AVAILABLE_SCOPES.map(s => {
+                      const active = selectedScopes.includes(s.id);
+                      return (
+                        <button
+                          type="button"
+                          key={s.id}
+                          onClick={() => toggleScope(s.id)}
+                          className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                        >
+                          {s.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowCreateModal(false)}>Cancel</button>
+                  <button type="submit" className="btn btn-primary btn-sm">Generate Secret Key</button>
+                </div>
+              </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Destructive Operation Confirmation Dialog */}
+      {confirmAction && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(12, 20, 34, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 200 }}>
+          <div className="card" style={{ width: '100%', maxWidth: '440px', padding: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+              <AlertTriangle size={20} style={{ color: 'var(--error-red)' }} />
+              <h3>{confirmAction.type === 'revoke' ? 'Revoke API Key?' : 'Rotate API Key?'}</h3>
+            </div>
+            <p style={{ fontSize: '13.5px', marginBottom: '18px' }}>
+              {confirmAction.type === 'revoke'
+                ? `Immediately revoke "${confirmAction.key.name}" (${confirmAction.key.keyPrefix}). Active integrations using this key will fail with HTTP 401.`
+                : `Immediately revoke "${confirmAction.key.name}" and issue a new replacement secret key with identical scopes.`}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button className="btn btn-secondary btn-sm" onClick={() => setConfirmAction(null)}>Cancel</button>
+              <button className="btn btn-danger btn-sm" onClick={executeConfirmedAction}>
+                {confirmAction.type === 'revoke' ? 'Confirm Revocation' : 'Confirm Rotation'}
+              </button>
+            </div>
           </div>
         </div>
       )}

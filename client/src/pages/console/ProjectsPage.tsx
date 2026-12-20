@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FolderGit2, Plus, ShieldCheck, DollarSign } from 'lucide-react';
+import { Plus } from 'lucide-react';
 
 export const ProjectsPage: React.FC = () => {
   const [projects, setProjects] = useState<any[]>([]);
@@ -13,7 +13,7 @@ export const ProjectsPage: React.FC = () => {
     fetch('/api/projects')
       .then(res => res.json())
       .then(d => setProjects(d.projects || []))
-      .catch(console.error);
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -29,20 +29,21 @@ export const ProjectsPage: React.FC = () => {
         name,
         description: desc,
         environment: env,
-        monthlySpendLimitUsd: parseInt(spendLimit, 10),
+        monthlySpendLimitUsd: parseInt(spendLimit, 10) || 500,
       }),
     });
     setShowModal(false);
     setName('');
+    setDesc('');
     fetchProjects();
   };
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div>
-          <span className="dev-badge" style={{ marginBottom: '8px' }}>Tenant Isolation</span>
-          <h1 style={{ fontSize: '1.8rem' }}>Project Workspaces</h1>
+          <span className="dev-badge" style={{ marginBottom: '6px' }}>Tenant Isolation</span>
+          <h1 style={{ fontSize: '1.75rem' }}>Project Workspaces</h1>
         </div>
         <button className="btn btn-primary" onClick={() => setShowModal(true)}>
           <Plus size={15} />
@@ -50,99 +51,58 @@ export const ProjectsPage: React.FC = () => {
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
-        {projects.map((p) => (
-          <div key={p.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '18px' }}>
+        {projects.map(p => (
+          <div key={p.id} className="card" style={{ padding: '22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '14px' }}>
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <span className="dev-badge" style={{ fontSize: '10px' }}>
-                  {p.environment.toUpperCase()}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <span className={`dev-badge ${p.environment === 'production' ? 'badge-teal' : p.environment === 'staging' ? 'badge-amber' : 'badge-neutral'}`}>
+                  {p.environment}
                 </span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
-                  {p.id}
-                </span>
+                <code style={{ fontSize: '11px', color: 'var(--slate)' }}>{p.id}</code>
               </div>
-              <h3 style={{ marginBottom: '8px' }}>{p.name}</h3>
-              <p style={{ fontSize: '13px', marginBottom: '20px' }}>{p.description || 'Primary sovereign gateway project.'}</p>
+              <h3 style={{ marginBottom: '6px' }}>{p.name}</h3>
+              <p style={{ fontSize: '13.5px' }}>{p.description || 'Isolated gateway project workspace.'}</p>
             </div>
-
-            <div style={{
-              borderTop: '1px solid var(--border-silk)',
-              paddingTop: '14px',
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '12px',
-              fontFamily: 'var(--font-mono)',
-            }}>
-              <span>Spend: <strong style={{ color: 'var(--text-primary)' }}>${p.currentSpendUsd?.toFixed(2)}</strong></span>
-              <span>Limit: <strong>${p.monthlySpendLimitUsd?.toLocaleString()}</strong></span>
+            <div style={{ borderTop: '1px solid var(--light-border)', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+              <span>Plan: <strong>{p.plan}</strong></span>
+              <span>Spend: <strong>${(p.currentSpendUsd ?? 0).toFixed(4)}</strong> / ${p.monthlySpendLimitUsd}</span>
             </div>
           </div>
         ))}
       </div>
 
       {showModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0, left: 0, right: 0, bottom: 0,
-          backgroundColor: 'rgba(15,23,42,0.6)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 2000,
-          padding: '24px',
-        }}>
-          <div className="card" style={{ maxWidth: '500px', width: '100%', padding: '28px' }}>
-            <h3 style={{ marginBottom: '16px' }}>Create Project Workspace</h3>
-            <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(12, 20, 34, 0.65)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 200 }}>
+          <form onSubmit={handleCreate} className="card" style={{ width: '100%', maxWidth: '460px', padding: '24px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <h3>Create Project</h3>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Project Name</label>
+              <input className="input" required value={name} onChange={e => setName(e.target.value)} placeholder="Core Inference Pipeline" />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Description</label>
+              <input className="input" value={desc} onChange={e => setDesc(e.target.value)} placeholder="Workload summary" />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  PROJECT NAME
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Real-Time Telemetry Pipeline"
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-medium)', outline: 'none' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  ENVIRONMENT
-                </label>
-                <select
-                  value={env}
-                  onChange={(e) => setEnv(e.target.value as any)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-medium)', outline: 'none' }}
-                >
-                  <option value="development">Development</option>
-                  <option value="staging">Staging</option>
-                  <option value="production">Production</option>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Environment</label>
+                <select className="select" value={env} onChange={e => setEnv(e.target.value as any)}>
+                  <option value="development">development</option>
+                  <option value="staging">staging</option>
+                  <option value="production">production</option>
                 </select>
               </div>
-
               <div>
-                <label style={{ display: 'block', fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  MONTHLY HARD SPEND LIMIT ($USD)
-                </label>
-                <input
-                  type="number"
-                  value={spendLimit}
-                  onChange={(e) => setSpendLimit(e.target.value)}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid var(--border-medium)', outline: 'none' }}
-                />
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Spend Limit (USD)</label>
+                <input className="input" type="number" value={spendLimit} onChange={e => setSpendLimit(e.target.value)} />
               </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-                <button type="submit" className="btn btn-primary">Create Workspace</button>
-              </div>
-            </form>
-          </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowModal(false)}>Cancel</button>
+              <button type="submit" className="btn btn-primary btn-sm">Create Project</button>
+            </div>
+          </form>
         </div>
       )}
     </div>
